@@ -19,6 +19,9 @@ def plot_monthly_mean_wind(wind, column="wind_speed_100m"):
     local = wind[column].tz_convert("Europe/Stockholm")
     monthly = local.groupby([local.index.year, local.index.month]).mean()
     table = monthly.unstack(level=0)  # rader = månad, kolumner = år
+    # Svensk tid flyttar de sista UTC-timmarna 31 dec till nästa år; släpp sådana
+    # ofullständiga år (saknar månader) så att de inte drar medelkurvan.
+    table = table.dropna(axis=1)
 
     fig, ax = plt.subplots(figsize=(9, 5))
     colors = plt.cm.viridis([i / (len(table.columns) - 1) for i in range(len(table.columns))])
