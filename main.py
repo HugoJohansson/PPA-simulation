@@ -6,6 +6,7 @@ import yaml
 
 import analysis
 import data
+import production
 
 CONFIG_PATH = Path(__file__).parent / "config.yaml"
 
@@ -42,6 +43,24 @@ def main():
     print(wind.describe().round(2))
     figure = analysis.plot_monthly_mean_wind(wind)
     print(f"Figur sparad: {figure}")
+
+    # Fas 2: produktion
+    park = cfg["park"]
+    v_hub = production.wind_at_hub_height(wind, cfg)
+    q = production.park_production(v_hub, cfg)
+    print(f"\nTurbin {park['turbine_type']}, navhöjd {park['hub_height_m']} m, "
+          f"medelvind på navhöjd {v_hub.mean():.2f} m/s")
+
+    # Klarkravet gäller förväntansåren (2010–2023).
+    first, last = cfg["simulation"]["expectation_years"]
+    q_expect = q[str(first):str(last)]
+    cf = production.capacity_factor(q_expect, park["capacity_mw"])
+    yearly_energy_gwh = q_expect.sum() / 1000 / (last - first + 1)
+    print(f"Kapacitetsfaktor {first}–{last}: {cf:.3f}, årsproduktion {yearly_energy_gwh:.0f} GWh")
+    print("Kapacitetsfaktor per år:")
+    print(production.capacity_factor_per_year(q, park["capacity_mw"]).round(3).to_string())
+    print(f"Figur sparad: {analysis.plot_duration_curve(q_expect, park['capacity_mw'])}")
+    print(f"Figur sparad: {analysis.plot_monthly_production(q_expect)}")
 
 
 if __name__ == "__main__":

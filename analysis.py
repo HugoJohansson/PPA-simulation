@@ -43,6 +43,68 @@ def plot_monthly_mean_wind(wind, column="wind_speed_100m"):
     return path
 
 
+def plot_duration_curve(q, capacity_mw):
+    """Varaktighetskurva: produktionens timvärden sorterade från högst till lägst.
+
+    In: q (Series [MWh per timme]), capacity_mw [MW]. Ut: Path till sparad PNG.
+    """
+    sorted_q = q.sort_values(ascending=False).to_numpy()
+    share_of_time = [100 * (i + 1) / len(sorted_q) for i in range(len(sorted_q))]
+
+    fig, ax = plt.subplots(figsize=(8, 5))
+    ax.plot(share_of_time, sorted_q, color="tab:blue")
+    ax.axhline(capacity_mw, color="grey", linestyle="--", linewidth=1, label="Installerad effekt")
+    ax.set_xlabel("Andel av timmarna [%]")
+    ax.set_ylabel("Produktion [MWh/h]")
+    ax.set_title(f"Varaktighetskurva, {q.index.year.min()}–{q.index.year.max()}")
+    ax.set_xlim(0, 100)
+    ax.set_ylim(0, capacity_mw * 1.05)
+    ax.grid(alpha=0.3)
+    ax.legend()
+    fig.tight_layout()
+
+    OUTPUT_DIR.mkdir(exist_ok=True)
+    path = OUTPUT_DIR / "duration_curve.png"
+    fig.savefig(path, dpi=150)
+    plt.close(fig)
+    return path
+
+
+def plot_monthly_production(q):
+    """Månadsproduktion: medel över alla år som staplar, spridningen min–max som felstaplar.
+
+    In: q (Series [MWh per timme], index i UTC). Ut: Path till sparad PNG.
+    """
+    local = q.tz_convert("Europe/Stockholm")
+    # GWh per månad och år
+    monthly = local.groupby([local.index.year, local.index.month]).sum() / 1000
+    table = monthly.unstack(level=0)  # rader = månad, kolumner = år
+    # Ofullständiga kantmånader (pga tidszonsbytet) tas bort.
+    table = table.drop(columns=[c for c in table.columns if c not in set(q.index.year)])
+    mean = table.mean(axis=1)
+    low = mean - table.min(axis=1)
+    high = table.max(axis=1) - mean
+
+    fig, ax = plt.subplots(figsize=(9, 5))
+    ax.bar(table.index, mean, color="tab:blue", yerr=[low, high], capsize=3,
+           label="Medel (felstapel = min–max mellan åren)")
+    ax.set_xticks(range(1, 13))
+    ax.set_xticklabels(["jan", "feb", "mar", "apr", "maj", "jun",
+                        "jul", "aug", "sep", "okt", "nov", "dec"])
+    ax.set_xlabel("Månad")
+    ax.set_ylabel("Produktion [GWh/månad]")
+    ax.set_title(f"Månadsproduktion, {q.index.year.min()}–{q.index.year.max()}")
+    ax.grid(axis="y", alpha=0.3)
+    ax.legend()
+    fig.tight_layout()
+
+    OUTPUT_DIR.mkdir(exist_ok=True)
+    path = OUTPUT_DIR / "monthly_production.png"
+    fig.savefig(path, dpi=150)
+    plt.close(fig)
+    return path
+
+
 def results_table(results):
     """Tabell med en rad per avtal och part (fas 6).
 

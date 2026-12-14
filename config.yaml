@@ -9,12 +9,19 @@ site:
 
 park:
   capacity_mw: 300          # OX2:s projektsida
-  # ANTAGANDE: 290 m totalhöjd tyder på ca 170–180 m navhöjd.
-  hub_height_m: 175
-  turbine_type: null        # väljs i fas 2 bland windpowerlib-turbinerna
+  # ANTAGANDE: navhöjd = totalhöjd − rotorradie = 290 − 152/2 = 214 m (S152, totalhöjd enligt OX2).
+  hub_height_m: 214
+  # ANTAGANDE: ingen modern landturbin ≥6 MW finns i windpowerlib 0.2.2. S152/6330 har lägst
+  # specifik effekt (349 W/m²) och liknar därför moderna landturbiner (~310 W/m²) mest. Valt av Hugo.
+  turbine_type: "S152/6330"
   shear:
     method: "hourly_10_100" # alternativ: "fixed"
     fixed_alpha: 0.20
+    # ANTAGANDE: under denna vind på 10 m är kvoten v100/v10 opålitlig; då används fixed_alpha.
+    min_wind_10m: 1.0
+    # ANTAGANDE: alpha begränsas till 0–0,6 (instabil till mycket stabil skiktning över land).
+    alpha_min: 0.0
+    alpha_max: 0.6
   # ANTAGANDE: samlade förluster (vakeffekter, tillgänglighet, el). Typiskt 10–15 %.
   total_losses: 0.12
 
