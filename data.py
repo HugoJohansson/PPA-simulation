@@ -3,6 +3,7 @@
 All data lagras med ett tidszonsmedvetet index i UTC och cachas som parquet i data/.
 """
 
+import time
 from pathlib import Path
 
 import pandas as pd
@@ -28,24 +29,36 @@ def wind_cache_path(cfg):
     return DATA_DIR / name
 
 
-def download_wind(cfg):
-    """Hämtar timvis vind på 10 m och 100 m från Open-Meteo.
+def download_wind_period(cfg, start, end, retries=6):
+    """Hämtar timvis vind på 10 m och 100 m från Open-Meteo för en delperiod.
 
-    In: cfg (dict). Använder site.latitude/longitude och weather.model/start/end.
-    Ut: DataFrame med kolumnerna wind_speed_10m och wind_speed_100m [m/s],
-        index = timmar i UTC (tidszonsmedvetet).
+    In: cfg (dict), start/end som 'YYYY-MM-DD' (end inklusive).
+    Ut: DataFrame med wind_speed_10m och wind_speed_100m [m/s], index i UTC.
+    Vid HTTP 429 (Open-Meteos gräns per minut) eller anslutningsfel väntas 65 s och anropet görs om.
     """
     params = {
         "latitude": cfg["site"]["latitude"],
         "longitude": cfg["site"]["longitude"],
-        "start_date": cfg["weather"]["start"],
-        "end_date": cfg["weather"]["end"],
+        "start_date": start,
+        "end_date": end,
         "hourly": "wind_speed_10m,wind_speed_100m",
         "models": cfg["weather"]["model"],  # era5
         "wind_speed_unit": "ms",            # standard är km/h
         "timezone": "GMT",                  # tidsstämplar i UTC
     }
-    response = requests.get(OPEN_METEO_URL, params=params, timeout=120)
+    for attempt in range(retries):
+        try:
+            response = requests.get(OPEN_METEO_URL, params=params, timeout=120)
+        except requests.ConnectionError as err:
+            print(f"  Anslutningsfel för {start}–{end} ({err.__class__.__name__}), väntar 65 s")
+            time.sleep(65)
+            continue
+        if response.status_code != 429:
+            break
+        print(f"  Open-Meteo 429 för {start}–{end}, väntar 65 s ({attempt + 1}/{retries})")
+        time.sleep(65)
+    else:
+        raise RuntimeError(f"Open-Meteo svarade inte för {start}–{end} efter {retries} försök")
     response.raise_for_status()
     hourly = response.json()["hourly"]
 
@@ -59,6 +72,23 @@ def download_wind(cfg):
     )
     wind.index.name = "time_utc"
     return wind
+
+
+def download_wind(cfg):
+    """Hämtar hela perioden i config år för år (stora anrop slår i Open-Meteos gräns).
+
+    In: cfg (dict). Ut: DataFrame med wind_speed_10m och wind_speed_100m [m/s],
+        index = timmar i UTC (tidszonsmedvetet).
+    """
+    start = pd.Timestamp(cfg["weather"]["start"])
+    end = pd.Timestamp(cfg["weather"]["end"])
+    parts = []
+    for year in range(start.year, end.year + 1):
+        part_start = max(start, pd.Timestamp(year=year, month=1, day=1))
+        part_end = min(end, pd.Timestamp(year=year, month=12, day=31))
+        print(f"  Hämtar vind {part_start.date()} – {part_end.date()}")
+        parts.append(download_wind_period(cfg, str(part_start.date()), str(part_end.date())))
+    return pd.concat(parts).sort_index()
 
 
 def check_hourly_index(df, start, end):
