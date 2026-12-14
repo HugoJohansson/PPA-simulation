@@ -1,0 +1,48 @@
+# PPA-simulering – Ersbo Syd. Allt som påverkar resultatet ska stå här.
+
+site:
+  name: "Ersbo Syd (endast vind)"
+  # ANTAGANDE: ungefärligt läge, ca 8 km söder om Gävle. Verifiera mot OX2:s samrådsunderlag.
+  latitude: 60.60
+  longitude: 17.10
+  price_area: "SE3"
+
+park:
+  capacity_mw: 300          # OX2:s projektsida
+  # ANTAGANDE: 290 m totalhöjd tyder på ca 170–180 m navhöjd.
+  hub_height_m: 175
+  turbine_type: null        # väljs i fas 2 bland windpowerlib-turbinerna
+  shear:
+    method: "hourly_10_100" # alternativ: "fixed"
+    fixed_alpha: 0.20
+  # ANTAGANDE: samlade förluster (vakeffekter, tillgänglighet, el). Typiskt 10–15 %.
+  total_losses: 0.12
+
+weather:
+  source: "open-meteo"
+  model: "era5"
+  start: "2010-01-01"
+  end: "2024-12-31"
+
+simulation:
+  year: 2024
+  expectation_years: [2010, 2023]   # E och shaped-profil bygger på dessa år
+
+prices:
+  source: "entsoe"                  # token i .env
+  currency: "EUR"
+
+contracts:
+  volume_structures: ["pay_as_produced", "baseload", "shaped"]
+  price_structures: ["fixed", "collar", "spot_discount"]
+  fixed_price_K: "mean_spot"        # beräknas som tidsviktat medel 2024, eller ett tal
+  # ANTAGANDE: symmetrisk collar kring K.
+  collar_floor_offset: -10.0        # F = K - 10
+  collar_cap_offset: 10.0           # C = K + 10
+  # ANTAGANDE: rabatt mot spot i EUR/MWh.
+  spot_discount_delta: 2.0
+
+sensitivity:
+  K_rel: [-0.10, 0.0, 0.10]
+  collar_halfwidth: [5.0, 10.0, 20.0]
+  spot_discount_delta: [0.0, 2.0, 5.0]
