@@ -19,13 +19,13 @@ def shear_exponent(wind, cfg):
     if shear["method"] == "fixed":
         return pd.Series(shear["fixed_alpha"], index=wind.index)
 
+    # Nästan vindstilla (eller 0 m/s) på 10 m ger en opålitlig kvot. Där används fast α.
+    calm = v10 < shear["min_wind_10m"]
+    alpha = pd.Series(shear["fixed_alpha"], index=wind.index)
+
     # Power law mellan 10 och 100 m: v100 / v10 = (100 / 10)^α
     # => α = ln(v100 / v10) / ln(10)
-    alpha = np.log(v100 / v10) / np.log(100 / 10)
-
-    # Nästan vindstilla på 10 m ger en opålitlig kvot. Då används fast α.
-    calm = v10 < shear["min_wind_10m"]
-    alpha[calm] = shear["fixed_alpha"]
+    alpha[~calm] = np.log(v100[~calm] / v10[~calm]) / np.log(100 / 10)
 
     # Begränsa till ett fysikaliskt rimligt intervall (se config).
     return alpha.clip(shear["alpha_min"], shear["alpha_max"])
