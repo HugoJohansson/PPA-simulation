@@ -1,0 +1,10 @@
+pandas
+numpy
+matplotlib
+requests
+pyarrow
+pyyaml
+python-dotenv
+entsoe-py
+windpowerlib
+pytest

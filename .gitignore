@@ -1,0 +1,11 @@
+# Hemligheter
+.env
+
+# Cachad data (hämtas om vid behov)
+data/*
+!data/.gitkeep
+
+# Python
+.venv/
+__pycache__/
+.pytest_cache/
