@@ -33,8 +33,10 @@ rimliga nivåer, ungefär 6–9 m/s på 100 m.
   moderna. Vänta på Hugos val. Normera kurvan till 0–1 och skala till parkens kapacitet.
 - Dra av totala förluster enligt config.
 
-**Klar när:** medelkapacitetsfaktorn för 2010–2023 hamnar mellan 0,28 och 0,36 (OX2 anger
-ungefär 0,32). Justeras modellen för att nå dit ska det ske via dokumenterade parametrar.
+**Klar när:** årsproduktionen för 2010–2023 ligger inom ±10 % av OX2:s ~750 GWh för vinddelen
+(teknisk beskrivning 2026), dvs. CF ungefär 0,36–0,44 med 216 MW. Ändrat 2026-12-15: det tidigare
+målet 0,28–0,36 byggde på 300 MW och 850 GWh, som gäller hela parken med sol och batteri.
+Justeras modellen för att nå dit ska det ske via dokumenterade parametrar.
 Figurer: varaktighetskurva och månadsproduktion.
 
 ## Fas 3 – Prisdata och validering  *(Sonnet, kräver token)*
@@ -49,7 +51,7 @@ och ENTSO-E:s faktiska vindproduktion i SE3 (förväntat r > 0,6), med en figur 
   skriv funktioner som ger V_t för PaP, baseload och shaped.
 - Testa invariant 3 med handräknade fall och med riktig data.
 
-**Klar när:** testerna går igenom. Redovisa E i GWh och jämför med OX2:s 850 GWh.
+**Klar när:** testerna går igenom. Redovisa E i GWh och jämför med OX2:s ~750 GWh för vinddelen.
 
 ## Fas 5 – Avräkning  *(Opus 5.5 high, testerna skrivs först)*
 - Skriv först testerna för invariant 1, 2, 4 och 5 i `test_contracts.py`. Använd små
