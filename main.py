@@ -62,6 +62,24 @@ def main():
     print(f"Figur sparad: {analysis.plot_duration_curve(q_expect, park['capacity_mw'])}")
     print(f"Figur sparad: {analysis.plot_monthly_production(q_expect)}")
 
+    # Fas 3: spotpris och validering mot faktisk vindproduktion
+    year = cfg["simulation"]["year"]
+    area = cfg["site"]["price_area"]
+    S = data.load_spot_prices(cfg)
+    actual = data.load_actual_wind_production(cfg)
+    q_year = q[str(year)]
+    data.check_hourly_index(q_year, f"{year}-01-01", f"{year}-12-31")  # invariant 6
+    assert not q_year.isna().any(), "q saknar värden"
+    print(f"\nSpotpris {area} {year}: {len(S)} timmar, tidsviktat medel {S.mean():.2f} EUR/MWh, "
+          f"min {S.min():.2f}, max {S.max():.2f}")
+    print(f"Faktisk vindkraft {area} {year}: {actual.sum() / 1e6:.1f} TWh, "
+          f"{actual.isna().sum()} timmar saknas")
+    r = analysis.correlation_with_actual(q_year, actual)
+    print(f"Korrelation simulerad park mot faktisk vindkraft i {area}: r = {r:.3f}")
+    week_start = cfg["validation"]["week_start"]
+    print(f"Figur sparad: "
+          f"{analysis.plot_week_vs_actual(q_year, actual, week_start, park['capacity_mw'], area)}")
+
 
 if __name__ == "__main__":
     main()

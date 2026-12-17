@@ -6,6 +6,7 @@ import matplotlib
 
 matplotlib.use("Agg")  # rita till fil, inget fönster
 import matplotlib.pyplot as plt
+import pandas as pd
 
 OUTPUT_DIR = Path(__file__).parent / "outputs"
 
@@ -103,6 +104,52 @@ def plot_monthly_production(q):
 
     OUTPUT_DIR.mkdir(exist_ok=True)
     path = OUTPUT_DIR / "monthly_production.png"
+    fig.savefig(path, dpi=150)
+    plt.close(fig)
+    return path
+
+
+def correlation_with_actual(q, actual):
+    """Pearsons korrelationskoefficient r mellan simulerad och faktisk produktion per timme.
+
+    # r = cov(q, a) / (σ_q · σ_a), bara timmar där båda finns
+    In: q (Series [MWh/h]), actual (Series [MWh/h]), samma timindex i UTC. Ut: r (float).
+    """
+    both = pd.concat([q.rename("q"), actual.rename("actual")], axis=1).dropna()
+    return both["q"].corr(both["actual"])
+
+
+def plot_week_vs_actual(q, actual, start, capacity_mw, area):
+    """En vecka med simulerad parkproduktion och faktisk vindproduktion i elområdet.
+
+    Båda normeras till andel av sitt eget maximum under året, så att formen kan jämföras
+    trots att elområdet har mångdubbelt större kapacitet än parken.
+    In: q och actual (Series [MWh/h], index i UTC), start ('YYYY-MM-DD'), capacity_mw [MW],
+        area (t.ex. 'SE3'). Ut: Path till sparad PNG.
+    """
+    end = pd.Timestamp(start, tz="Europe/Stockholm") + pd.Timedelta(days=7)
+    q_local = q.tz_convert("Europe/Stockholm")
+    actual_local = actual.tz_convert("Europe/Stockholm")
+    week = (q_local.index >= pd.Timestamp(start, tz="Europe/Stockholm")) & (q_local.index < end)
+
+    fig, ax = plt.subplots(figsize=(10, 5))
+    # q / installerad effekt = momentan kapacitetsfaktor
+    ax.plot(q_local[week].index, q_local[week] / capacity_mw, color="tab:blue",
+            label=f"Simulerad park ({capacity_mw} MW)")
+    # faktisk / årets högsta timvärde, eftersom installerad effekt i elområdet inte hämtas
+    ax.plot(actual_local[week].index, actual_local[week] / actual.max(), color="tab:orange",
+            label=f"Faktisk vindkraft {area} (andel av årets max)")
+    ax.set_xlabel("Tid (svensk tid)")
+    ax.set_ylabel("Normerad produktion [–]")
+    ax.set_title(f"Simulerad mot faktisk vindproduktion, vecka från {start}")
+    ax.set_ylim(0, 1.05)
+    ax.grid(alpha=0.3)
+    ax.legend()
+    fig.autofmt_xdate()
+    fig.tight_layout()
+
+    OUTPUT_DIR.mkdir(exist_ok=True)
+    path = OUTPUT_DIR / "week_vs_actual.png"
     fig.savefig(path, dpi=150)
     plt.close(fig)
     return path

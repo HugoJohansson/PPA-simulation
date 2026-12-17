@@ -43,6 +43,10 @@ prices:
   source: "entsoe"                  # token i .env
   currency: "EUR"
 
+validation:
+  # ANTAGANDE: godtycklig vintervecka med varierande vind, bara för figuren i fas 3.
+  week_start: "2024-01-08"
+
 contracts:
   volume_structures: ["pay_as_produced", "baseload", "shaped"]
   price_structures: ["fixed", "collar", "spot_discount"]
