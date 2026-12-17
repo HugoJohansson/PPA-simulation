@@ -155,6 +155,32 @@ def plot_week_vs_actual(q, actual, start, capacity_mw, area):
     return path
 
 
+def plot_shaped_profile(profile):
+    """Shaped-profilen som värmekarta: medelproduktion per månad (rader) och timme (kolumner).
+
+    In: profile (Series [MWh per timme] med index (månad, timme i UTC)). Ut: Path till PNG.
+    """
+    table = profile.unstack(level="hour")  # 12 rader × 24 kolumner
+
+    fig, ax = plt.subplots(figsize=(10, 5))
+    image = ax.imshow(table.to_numpy(), aspect="auto", cmap="viridis")
+    ax.set_yticks(range(12))
+    ax.set_yticklabels(["jan", "feb", "mar", "apr", "maj", "jun",
+                        "jul", "aug", "sep", "okt", "nov", "dec"])
+    ax.set_xticks(range(0, 24, 2))
+    ax.set_xlabel("Timme på dygnet [UTC]")
+    ax.set_ylabel("Månad")
+    ax.set_title("Shaped-profil: medelproduktion per månad och timme, förväntansåren")
+    fig.colorbar(image, ax=ax, label="Medelproduktion [MWh/h]")
+    fig.tight_layout()
+
+    OUTPUT_DIR.mkdir(exist_ok=True)
+    path = OUTPUT_DIR / "shaped_profile.png"
+    fig.savefig(path, dpi=150)
+    plt.close(fig)
+    return path
+
+
 def results_table(results):
     """Tabell med en rad per avtal och part (fas 6).
 

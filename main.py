@@ -5,6 +5,7 @@ from pathlib import Path
 import yaml
 
 import analysis
+import contracts
 import data
 import production
 
@@ -79,6 +80,18 @@ def main():
     week_start = cfg["validation"]["week_start"]
     print(f"Figur sparad: "
           f"{analysis.plot_week_vs_actual(q_year, actual, week_start, park['capacity_mw'], area)}")
+
+    # Fas 4: avtalade volymer V_t. E och profilen bygger på förväntansåren, inte på 2024.
+    E = contracts.expected_annual_energy(q_expect, len(q_year))
+    V_pap = contracts.volume_pay_as_produced(q_year)
+    V_base = contracts.volume_baseload(E, q_year.index)
+    V_shaped = contracts.volume_shaped(E, q_expect, q_year.index)
+    print(f"\nE = {E / 1000:.1f} GWh för {len(q_year)} timmar ({first}–{last}), "
+          f"OX2 anger ~750 GWh ({(E / 1000 - 750) / 750:+.1%})")
+    print(f"ΣV: PaP {V_pap.sum() / 1000:.1f} GWh (= faktisk produktion {year}), "
+          f"baseload {V_base.sum() / 1000:.1f} GWh, shaped {V_shaped.sum() / 1000:.1f} GWh")
+    print(f"Baseload {V_base.iloc[0]:.1f} MWh/h; shaped {V_shaped.min():.1f}–{V_shaped.max():.1f} MWh/h")
+    print(f"Figur sparad: {analysis.plot_shaped_profile(contracts.shaped_profile(q_expect))}")
 
 
 if __name__ == "__main__":
