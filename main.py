@@ -93,6 +93,26 @@ def main():
     print(f"Baseload {V_base.iloc[0]:.1f} MWh/h; shaped {V_shaped.min():.1f}–{V_shaped.max():.1f} MWh/h")
     print(f"Figur sparad: {analysis.plot_shaped_profile(contracts.shaped_profile(q_expect))}")
 
+    # Fas 5: avräkning för alla 9 avtal på 2024
+    S = S.loc[q_year.index]
+    k = contracts.contract_prices(S, cfg)
+    print(f"\nK = {k['K']:.2f}, F = {k['F']:.2f}, C = {k['C']:.2f}, δ = {k['delta']:.2f} EUR/MWh")
+    volumes = {"pay_as_produced": V_pap, "baseload": V_base, "shaped": V_shaped}
+    prices = {"fixed": contracts.price_fixed(S, k["K"]),
+              "collar": contracts.price_collar(S, k["F"], k["C"]),
+              "spot_discount": contracts.price_spot_discount(S, k["delta"])}
+    results = contracts.run_all_contracts(q_year, S, volumes, prices)
+    collar = results[results["price"] == "collar"]
+    assert ((collar["P"] >= k["F"]) & (collar["P"] <= k["C"])).all()  # invariant 5 på riktig data
+    assert not results.isna().any().any(), "resultattabellen har NaN"
+    print(f"Resultattabell: {len(results)} rader (9 avtal × {len(q_year)} timmar)")
+    for (volume_name, price_name), part in results.groupby(["volume", "price"], sort=False):
+        price = contracts.producer_realized_price(part["q"], part["S"], part["X"])
+        print(f"  {volume_name:16s} {price_name:14s} ΣX = {part['X'].sum() / 1e6:+7.2f} MEUR, "
+              f"producentens realiserade pris {price:6.2f} EUR/MWh")
+    spot_only = (q_year * S).sum() / q_year.sum()
+    print(f"  (utan avtal: producentens spotpris {spot_only:.2f} EUR/MWh)")
+
 
 if __name__ == "__main__":
     main()

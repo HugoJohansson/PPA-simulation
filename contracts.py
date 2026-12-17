@@ -62,7 +62,7 @@ def price_fixed(S, K):
 
     In: S (Series [EUR/MWh]), K [EUR/MWh]. Ut: Series P [EUR/MWh].
     """
-    raise NotImplementedError("Fas 5")
+    return pd.Series(K, index=S.index, name="P", dtype=float)
 
 
 def price_collar(S, F, C):
@@ -70,7 +70,8 @@ def price_collar(S, F, C):
 
     In: S (Series [EUR/MWh]), F golv, C tak [EUR/MWh]. Ut: Series P [EUR/MWh].
     """
-    raise NotImplementedError("Fas 5")
+    # clip(lower=F, upper=C) är exakt min(max(S, F), C)
+    return S.clip(lower=F, upper=C).rename("P")
 
 
 def price_spot_discount(S, delta):
@@ -78,7 +79,7 @@ def price_spot_discount(S, delta):
 
     In: S (Series [EUR/MWh]), delta [EUR/MWh]. Ut: Series P [EUR/MWh].
     """
-    raise NotImplementedError("Fas 5")
+    return (S - delta).rename("P")
 
 
 def settlement(P, S, V):
@@ -86,4 +87,61 @@ def settlement(P, S, V):
 
     In: P, S [EUR/MWh], V [MWh] (Series). Ut: Series X [EUR].
     """
-    raise NotImplementedError("Fas 5")
+    # X_t = (P_t − S_t) · V_t
+    return ((P - S) * V).rename("X")
+
+
+def buyer_settlement(X):
+    """Köparens betalning i avtalet: −X_t (positivt = köparen får pengar).
+
+    In: X (Series [EUR]). Ut: Series [EUR].
+    """
+    return -X
+
+
+def producer_revenue(q, S, X):
+    """Producentens intäkt: spotförsäljning plus avräkning.
+
+    # R = Σ(q_t · S_t + X_t)
+    In: q [MWh], S [EUR/MWh], X [EUR] (Series). Ut: R (float) [EUR].
+    """
+    return (q * S + X).sum()
+
+
+def producer_realized_price(q, S, X):
+    """Producentens realiserade pris R / Σq_t.
+
+    In: q [MWh], S [EUR/MWh], X [EUR] (Series). Ut: float [EUR/MWh].
+    """
+    return producer_revenue(q, S, X) / q.sum()
+
+
+def contract_prices(S, cfg):
+    """K, F och C ur config. K = "mean_spot" ger tidsviktat medelspotpris.
+
+    # K = (1/N) · Σ S_t  (alla timmar lika långa, så tidsviktat medel = vanligt medel)
+    # F = K + golvavstånd, C = K + takavstånd
+    In: S (Series [EUR/MWh]), cfg (dict). Ut: dict med K, F, C, delta [EUR/MWh].
+    """
+    c = cfg["contracts"]
+    K = S.mean() if c["fixed_price_K"] == "mean_spot" else float(c["fixed_price_K"])
+    return {"K": K, "F": K + c["collar_floor_offset"], "C": K + c["collar_cap_offset"],
+            "delta": c["spot_discount_delta"]}
+
+
+def run_all_contracts(q, S, volumes, prices):
+    """Kör alla kombinationer av volym- och prisstruktur (3 × 3 = 9 avtal).
+
+    In: q [MWh], S [EUR/MWh] (Series, samma timindex), volumes (dict namn -> Series V [MWh]),
+        prices (dict namn -> Series P [EUR/MWh]).
+    Ut: DataFrame med en rad per timme och avtal: volume, price, q, S, V, P, X [EUR].
+    """
+    tables = []
+    for volume_name, V in volumes.items():
+        for price_name, P in prices.items():
+            X = settlement(P, S, V)
+            table = pd.DataFrame({"q": q, "S": S, "V": V, "P": P, "X": X})
+            table["volume"] = volume_name
+            table["price"] = price_name
+            tables.append(table)
+    return pd.concat(tables)
