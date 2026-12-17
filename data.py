@@ -3,11 +3,14 @@
 All data lagras med ett tidszonsmedvetet index i UTC och cachas som parquet i data/.
 """
 
+import os
 import time
 from pathlib import Path
 
 import pandas as pd
 import requests
+from dotenv import load_dotenv
+from entsoe import EntsoePandasClient
 
 DATA_DIR = Path(__file__).parent / "data"
 
@@ -126,17 +129,113 @@ def load_wind(cfg):
     return wind
 
 
-def load_spot_prices(cfg):
-    """Day-ahead-priser S_t för elområdet i config, år simulation.year (fas 3).
+def entsoe_client():
+    """Skapar en ENTSO-E-klient med token från .env (eller miljövariabeln ENTSOE_API_TOKEN).
 
-    In: cfg (dict). Ut: Series S [EUR/MWh] med timindex i UTC.
+    In: inget. Ut: EntsoePandasClient.
     """
-    raise NotImplementedError("Fas 3")
+    load_dotenv()  # läser .env i projektmappen om den finns; skriver inte över befintliga variabler
+    token = os.environ.get("ENTSOE_API_TOKEN")
+    assert token, "ENTSOE_API_TOKEN saknas: lägg den i .env (committas aldrig)"
+    return EntsoePandasClient(api_key=token)
+
+
+def year_bounds_utc(year):
+    """Första och sista+1 timme för ett år i UTC.
+
+    In: year (int). Ut: (start, end) som tidszonsmedvetna Timestamps, end exklusive.
+    """
+    start = pd.Timestamp(year=year, month=1, day=1, tz="UTC")
+    end = pd.Timestamp(year=year + 1, month=1, day=1, tz="UTC")
+    return start, end
+
+
+def to_hourly_mean(series, year):
+    """Gör om en tidsserie med valfri upplösning (15 min eller 60 min) till timmedel i UTC.
+
+    Kvartspris: timpriset är medel av fyra kvartspriser. Effekt [MW] i medel över en timme
+    är samma tal som energin [MWh] under timmen.
+    In: series med tidszonsmedvetet index, year (int). Ut: Series med timindex i UTC för året.
+    """
+    start, end = year_bounds_utc(year)
+    series = series.tz_convert("UTC")
+    series = series[(series.index >= start) & (series.index < end)]
+    hourly = series.resample("h").mean()
+    hourly.index.name = "time_utc"
+    return hourly
+
+
+def entsoe_cache_path(cfg, kind):
+    """Filnamn för cachad ENTSO-E-data, t.ex. data/entsoe_spot_SE3_2024.parquet.
+
+    In: cfg (dict), kind ('spot' eller 'wind_actual'). Ut: Path.
+    """
+    area = cfg["site"]["price_area"]
+    year = cfg["simulation"]["year"]
+    return DATA_DIR / f"entsoe_{kind}_{area}_{year}.parquet"
+
+
+def download_spot_prices(cfg):
+    """Hämtar day-ahead-priser för elområdet och året i config från ENTSO-E.
+
+    In: cfg (dict). Ut: Series [EUR/MWh] med ENTSO-E:s upplösning, tidszonsmedvetet index.
+    """
+    start, end = year_bounds_utc(cfg["simulation"]["year"])
+    client = entsoe_client()
+    return client.query_day_ahead_prices(cfg["site"]["price_area"], start=start, end=end)
+
+
+def download_actual_wind_production(cfg):
+    """Hämtar faktisk vindproduktion på land (psr_type B19) från ENTSO-E.
+
+    In: cfg (dict). Ut: Series [MW, medel per period] med ENTSO-E:s upplösning.
+    """
+    start, end = year_bounds_utc(cfg["simulation"]["year"])
+    client = entsoe_client()
+    generation = client.query_generation(cfg["site"]["price_area"], start=start, end=end,
+                                         psr_type="B19")
+    # entsoe-py ger en DataFrame; kolumnerna kan vara en nivå ('Wind Onshore') eller två
+    # ('Wind Onshore', 'Actual Aggregated'). Vi vill ha den faktiska produktionen.
+    if isinstance(generation.columns, pd.MultiIndex):
+        generation = generation.xs("Actual Aggregated", axis=1, level=1)
+    return generation["Wind Onshore"]
+
+
+def load_spot_prices(cfg):
+    """Day-ahead-priser S_t för elområdet i config, år simulation.year, från cache om den finns.
+
+    In: cfg (dict). Ut: Series S [EUR/MWh] med timindex i UTC (8784 timmar för 2024).
+    """
+    year = cfg["simulation"]["year"]
+    path = entsoe_cache_path(cfg, "spot")
+    if path.exists():
+        S = pd.read_parquet(path)["S"]
+    else:
+        S = to_hourly_mean(download_spot_prices(cfg), year).rename("S")
+        DATA_DIR.mkdir(exist_ok=True)
+        S.to_frame().to_parquet(path)
+
+    check_hourly_index(S, f"{year}-01-01", f"{year}-12-31")
+    assert not S.isna().any(), "spotpriset saknar värden för vissa timmar"
+    return S
 
 
 def load_actual_wind_production(cfg):
-    """Faktisk vindproduktion på land i elområdet (ENTSO-E, psr_type B19), fas 3.
+    """Faktisk vindproduktion på land i elområdet (ENTSO-E, psr_type B19), från cache om den finns.
 
+    Används bara för att validera den simulerade timprofilen, så enstaka saknade timmar
+    (NaN) tillåts; de fylls inte i.
     In: cfg (dict). Ut: Series [MWh per timme] med timindex i UTC.
     """
-    raise NotImplementedError("Fas 3")
+    year = cfg["simulation"]["year"]
+    path = entsoe_cache_path(cfg, "wind_actual")
+    if path.exists():
+        actual = pd.read_parquet(path)["wind_actual"]
+    else:
+        actual = to_hourly_mean(download_actual_wind_production(cfg), year).rename("wind_actual")
+        DATA_DIR.mkdir(exist_ok=True)
+        actual.to_frame().to_parquet(path)
+
+    # resample ger en rad per timme även där data saknas, så indexet ska vara komplett.
+    check_hourly_index(actual, f"{year}-01-01", f"{year}-12-31")
+    return actual
