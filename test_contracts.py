@@ -108,3 +108,63 @@ def test_invariant_3_on_real_data():
     E = contracts.expected_annual_energy(q_history, len(index))
     assert math.isclose(contracts.volume_baseload(E, index).sum(), E, rel_tol=1e-9)
     assert math.isclose(contracts.volume_shaped(E, q_history, index).sum(), E, rel_tol=1e-9)
+
+
+# --- Fas 5: avräkning. Handräknade fall med tre timmar och priserna 10, 50, 90 EUR/MWh. ---
+
+HOURS = pd.date_range("2024-01-01", periods=3, freq="h", tz="UTC")
+K = 50.0
+F, C = 40.0, 60.0   # collar K ± 10
+DELTA = 2.0
+V3 = pd.Series([1.0, 2.0, 3.0], index=HOURS)   # godtyckliga volymer [MWh]
+
+
+def test_invariant_1_constant_spot_equals_K():
+    """S_t = K: X_t = 0 för Fast och för Collar (F < K < C); X_t = −δ·V_t för Spotrabatt."""
+    S = pd.Series([K, K, K], index=HOURS)
+    X_fixed = contracts.settlement(contracts.price_fixed(S, K), S, V3)
+    X_collar = contracts.settlement(contracts.price_collar(S, F, C), S, V3)
+    X_discount = contracts.settlement(contracts.price_spot_discount(S, DELTA), S, V3)
+    assert list(X_fixed) == [0.0, 0.0, 0.0]
+    assert list(X_collar) == [0.0, 0.0, 0.0]
+    # −δ·V = −2 · (1, 2, 3)
+    assert list(X_discount) == [-2.0, -4.0, -6.0]
+
+
+def test_invariant_2_pap_fixed_gives_K():
+    """PaP + Fast: R = Σ(q·S + (K − S)·q) = K·Σq, så realiserat pris = K.
+
+    q = (1, 2, 3), S = (10, 50, 90): q·S = 10 + 100 + 270 = 380, X = 40 + 0 − 120 = −80,
+    R = 300 = 50 · 6.
+    """
+    S = pd.Series([10.0, 50.0, 90.0], index=HOURS)
+    q = V3
+    V = contracts.volume_pay_as_produced(q)
+    X = contracts.settlement(contracts.price_fixed(S, K), S, V)
+    assert list(X) == [40.0, 0.0, -120.0]
+    assert contracts.producer_revenue(q, S, X) == 300.0
+    assert contracts.producer_realized_price(q, S, X) == K
+
+
+def test_invariant_4_producer_and_buyer_cancel():
+    """Producentens X_t plus köparens −X_t är 0 varje timme."""
+    S = pd.Series([10.0, 50.0, 90.0], index=HOURS)
+    for P in [contracts.price_fixed(S, K), contracts.price_collar(S, F, C),
+              contracts.price_spot_discount(S, DELTA)]:
+        X = contracts.settlement(P, S, V3)
+        assert ((X + contracts.buyer_settlement(X)) == 0).all()
+
+
+def test_invariant_5_collar_within_floor_and_cap():
+    """Collar: S = (10, 50, 90) ger P = (40, 50, 60), alltså F ≤ P_t ≤ C."""
+    S = pd.Series([10.0, 50.0, 90.0], index=HOURS)
+    P = contracts.price_collar(S, F, C)
+    assert list(P) == [40.0, 50.0, 60.0]
+    assert ((P >= F) & (P <= C)).all()
+
+
+def test_spot_discount_and_fixed_prices():
+    """Spotrabatt: P = S − δ = (8, 48, 88). Fast: P = K i varje timme."""
+    S = pd.Series([10.0, 50.0, 90.0], index=HOURS)
+    assert list(contracts.price_spot_discount(S, DELTA)) == [8.0, 48.0, 88.0]
+    assert list(contracts.price_fixed(S, K)) == [K, K, K]
