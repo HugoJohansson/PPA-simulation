@@ -6,6 +6,7 @@ site:
   latitude: 60.60
   longitude: 17.10
   price_area: "SE3"
+  entsoe_area: "SE_3"   # samma elområde i entsoe-py:s namngivning
 
 park:
   # ANTAGANDE: OX2:s 300 MW gäller hela energiparken (vind, sol, batteri). Vinddelen är högst

@@ -182,7 +182,7 @@ def download_spot_prices(cfg):
     """
     start, end = year_bounds_utc(cfg["simulation"]["year"])
     client = entsoe_client()
-    return client.query_day_ahead_prices(cfg["site"]["price_area"], start=start, end=end)
+    return client.query_day_ahead_prices(cfg["site"]["entsoe_area"], start=start, end=end)
 
 
 def download_actual_wind_production(cfg):
@@ -192,7 +192,7 @@ def download_actual_wind_production(cfg):
     """
     start, end = year_bounds_utc(cfg["simulation"]["year"])
     client = entsoe_client()
-    generation = client.query_generation(cfg["site"]["price_area"], start=start, end=end,
+    generation = client.query_generation(cfg["site"]["entsoe_area"], start=start, end=end,
                                          psr_type="B19")
     # entsoe-py ger en DataFrame; kolumnerna kan vara en nivå ('Wind Onshore') eller två
     # ('Wind Onshore', 'Actual Aggregated'). Vi vill ha den faktiska produktionen.
