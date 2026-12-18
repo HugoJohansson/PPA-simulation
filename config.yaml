@@ -1,0 +1,67 @@
+# PPA-simulering – Ersbo Syd. Allt som påverkar resultatet ska stå här.
+
+site:
+  name: "Ersbo Syd (endast vind)"
+  # ANTAGANDE: ungefärligt läge, ca 8 km söder om Gävle. Verifiera mot OX2:s samrådsunderlag.
+  latitude: 60.60
+  longitude: 17.10
+  price_area: "SE3"
+  entsoe_area: "SE_3"   # samma elområde i entsoe-py:s namngivning
+
+park:
+  # ANTAGANDE: OX2:s 300 MW gäller hela energiparken (vind, sol, batteri). Vinddelen är högst
+  # 24 verk à 8–10 MW enligt teknisk beskrivning (ansökan 2026) => 24 · 9 MW = 216 MW.
+  capacity_mw: 216
+  # Navhöjd 190 m: OX2:s eget antagande i tekniska beskrivningen (totalhöjd 290 m, rotor ~200 m).
+  hub_height_m: 190
+  # ANTAGANDE: ingen modern landturbin ≥6 MW finns i windpowerlib 0.2.2. S152/6330 har lägst
+  # specifik effekt (349 W/m²) och liknar därför moderna landturbiner (~310 W/m²) mest. Valt av Hugo.
+  turbine_type: "S152/6330"
+  shear:
+    method: "hourly_10_100" # alternativ: "fixed"
+    # ANTAGANDE: flack produktionsskog (gran/tall); typiskt α 0,25–0,35 över skog. 0,25 motsvarar
+    # också ERA5:s medel-α 10–100 m här. Används vid method "fixed" och i vindstilla timmar.
+    fixed_alpha: 0.25
+    # ANTAGANDE: under denna vind på 10 m är kvoten v100/v10 opålitlig; då används fixed_alpha.
+    min_wind_10m: 1.0
+    # ANTAGANDE: alpha begränsas till 0–0,6 (instabil till mycket stabil skiktning över land).
+    alpha_min: 0.0
+    alpha_max: 0.6
+  # ANTAGANDE: samlade förluster (vakeffekter, tillgänglighet, el). Typiskt 10–15 %.
+  total_losses: 0.12
+
+weather:
+  source: "open-meteo"
+  model: "era5"
+  start: "2010-01-01"
+  end: "2024-12-31"
+
+simulation:
+  year: 2024
+  expectation_years: [2010, 2023]   # E och shaped-profil bygger på dessa år
+
+prices:
+  source: "entsoe"                  # token i .env
+  currency: "EUR"
+
+validation:
+  # ANTAGANDE: godtycklig vintervecka med varierande vind, bara för figuren i fas 3.
+  week_start: "2024-01-08"
+
+contracts:
+  volume_structures: ["pay_as_produced", "baseload", "shaped"]
+  price_structures: ["fixed", "collar", "spot_discount"]
+  fixed_price_K: "mean_spot"        # beräknas som tidsviktat medel 2024, eller ett tal
+  # ANTAGANDE: symmetrisk collar kring K.
+  collar_floor_offset: -10.0        # F = K - 10
+  collar_cap_offset: 10.0           # C = K + 10
+  # ANTAGANDE: rabatt mot spot i EUR/MWh.
+  spot_discount_delta: 2.0
+
+sensitivity:
+  K_rel: [-0.10, 0.0, 0.10]
+  collar_halfwidth: [5.0, 10.0, 20.0]
+  spot_discount_delta: [0.0, 2.0, 5.0]
+  # ANTAGANDE: priser avrundas till 0,1 EUR/MWh innan avtalen rangordnas, så att skillnader
+  # på någon cent (t.ex. mellan de tre spotrabattavtalen) inte räknas som platsbyten.
+  rank_decimals: 1

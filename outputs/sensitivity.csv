@@ -1,0 +1,82 @@
+fall,avtal,producent [EUR/MWh],köpare [EUR/MWh],rang producent
+K -10%,PaP + Fast,32.19,32.19,1
+K -10%,PaP + Collar,29.46,29.46,5
+K -10%,PaP + Spotrabatt,29.98,29.98,2
+K -10%,Baseload + Fast,28.41,32.19,6
+K -10%,Baseload + Collar,26.92,30.7,7
+K -10%,Baseload + Spotrabatt,29.99,33.77,2
+K -10%,Shaped + Fast,24.93,32.19,8
+K -10%,Shaped + Collar,24.28,31.54,9
+K -10%,Shaped + Spotrabatt,29.99,37.25,2
+K +0%,PaP + Fast,35.77,35.77,1
+K +0%,PaP + Collar,32.37,32.37,2
+K +0%,PaP + Spotrabatt,29.98,29.98,4
+K +0%,Baseload + Fast,31.98,35.77,3
+K +0%,Baseload + Collar,29.75,33.53,7
+K +0%,Baseload + Spotrabatt,29.99,33.77,4
+K +0%,Shaped + Fast,28.5,35.77,8
+K +0%,Shaped + Collar,27.14,34.41,9
+K +0%,Shaped + Spotrabatt,29.99,37.25,4
+K +10%,PaP + Fast,39.34,39.34,1
+K +10%,PaP + Collar,35.36,35.36,3
+K +10%,PaP + Spotrabatt,29.98,29.98,7
+K +10%,Baseload + Fast,35.56,39.34,2
+K +10%,Baseload + Collar,32.66,36.45,4
+K +10%,Baseload + Spotrabatt,29.99,33.77,7
+K +10%,Shaped + Fast,32.08,39.34,5
+K +10%,Shaped + Collar,30.07,37.33,6
+K +10%,Shaped + Spotrabatt,29.99,37.25,7
+collar ±5,PaP + Fast,35.77,35.77,1
+collar ±5,PaP + Collar,34.04,34.04,2
+collar ±5,PaP + Spotrabatt,29.98,29.98,5
+collar ±5,Baseload + Fast,31.98,35.77,3
+collar ±5,Baseload + Collar,30.83,34.62,4
+collar ±5,Baseload + Spotrabatt,29.99,33.77,5
+collar ±5,Shaped + Fast,28.5,35.77,8
+collar ±5,Shaped + Collar,27.8,35.06,9
+collar ±5,Shaped + Spotrabatt,29.99,37.25,5
+collar ±10,PaP + Fast,35.77,35.77,1
+collar ±10,PaP + Collar,32.37,32.37,2
+collar ±10,PaP + Spotrabatt,29.98,29.98,4
+collar ±10,Baseload + Fast,31.98,35.77,3
+collar ±10,Baseload + Collar,29.75,33.53,7
+collar ±10,Baseload + Spotrabatt,29.99,33.77,4
+collar ±10,Shaped + Fast,28.5,35.77,8
+collar ±10,Shaped + Collar,27.14,34.41,9
+collar ±10,Shaped + Spotrabatt,29.99,37.25,4
+collar ±20,PaP + Fast,35.77,35.77,1
+collar ±20,PaP + Collar,29.5,29.5,6
+collar ±20,PaP + Spotrabatt,29.98,29.98,3
+collar ±20,Baseload + Fast,31.98,35.77,2
+collar ±20,Baseload + Collar,28.09,31.87,8
+collar ±20,Baseload + Spotrabatt,29.99,33.77,3
+collar ±20,Shaped + Fast,28.5,35.77,7
+collar ±20,Shaped + Collar,26.21,33.47,9
+collar ±20,Shaped + Spotrabatt,29.99,37.25,3
+δ = 0,PaP + Fast,35.77,35.77,1
+δ = 0,PaP + Collar,32.37,32.37,2
+δ = 0,PaP + Spotrabatt,31.98,31.98,3
+δ = 0,Baseload + Fast,31.98,35.77,3
+δ = 0,Baseload + Collar,29.75,33.53,7
+δ = 0,Baseload + Spotrabatt,31.98,35.77,3
+δ = 0,Shaped + Fast,28.5,35.77,8
+δ = 0,Shaped + Collar,27.14,34.41,9
+δ = 0,Shaped + Spotrabatt,31.98,39.25,3
+δ = 2,PaP + Fast,35.77,35.77,1
+δ = 2,PaP + Collar,32.37,32.37,2
+δ = 2,PaP + Spotrabatt,29.98,29.98,4
+δ = 2,Baseload + Fast,31.98,35.77,3
+δ = 2,Baseload + Collar,29.75,33.53,7
+δ = 2,Baseload + Spotrabatt,29.99,33.77,4
+δ = 2,Shaped + Fast,28.5,35.77,8
+δ = 2,Shaped + Collar,27.14,34.41,9
+δ = 2,Shaped + Spotrabatt,29.99,37.25,4
+δ = 5,PaP + Fast,35.77,35.77,1
+δ = 5,PaP + Collar,32.37,32.37,2
+δ = 5,PaP + Spotrabatt,26.98,26.98,7
+δ = 5,Baseload + Fast,31.98,35.77,3
+δ = 5,Baseload + Collar,29.75,33.53,4
+δ = 5,Baseload + Spotrabatt,26.99,30.77,7
+δ = 5,Shaped + Fast,28.5,35.77,5
+δ = 5,Shaped + Collar,27.14,34.41,6
+δ = 5,Shaped + Spotrabatt,26.99,34.25,7

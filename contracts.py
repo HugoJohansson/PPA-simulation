@@ -1,0 +1,158 @@
+"""Volymer V_t, avtalspriser P_t och avräkning X_t för finansiella PPA:er (CfD). Fas 4–5."""
+
+import pandas as pd
+
+
+def expected_annual_energy(q_history, hours_in_year):
+    """Förväntad årsproduktion E [MWh] för avtalsåret, från långtidsserien (2010–2023).
+
+    # E = medel(q_t över historiken) · N, N = antal timmar i avtalsåret
+    Medel per timme gånger N i stället för Σq / antal år, så att skottår (8784 h) inte
+    blandas med vanliga år (8760 h).
+    In: q_history (Series [MWh per timme]), hours_in_year (int). Ut: E (float) [MWh].
+    """
+    return q_history.mean() * hours_in_year
+
+
+def volume_pay_as_produced(q):
+    """Pay-as-produced: V_t = q_t.
+
+    In: q (Series [MWh]). Ut: Series V [MWh].
+    """
+    return q.copy().rename("V")
+
+
+def volume_baseload(E, index):
+    """Baseload: V_t = E / N, N = antal timmar i index.
+
+    In: E [MWh], index (timindex för året). Ut: Series V [MWh].
+    """
+    N = len(index)
+    return pd.Series(E / N, index=index, name="V")
+
+
+def shaped_profile(q_history):
+    """Medelproduktion per månad × timme på dygnet (UTC), från långtidsserien.
+
+    # m(månad, timme) = medel av q_t över alla t med den månaden och timmen
+    In: q_history (Series [MWh per timme], index i UTC).
+    Ut: Series [MWh per timme] med index (månad, timme), 12 · 24 = 288 värden.
+    """
+    profile = q_history.groupby([q_history.index.month, q_history.index.hour]).mean()
+    profile.index.names = ["month", "hour"]
+    return profile
+
+
+def volume_shaped(E, q_history, index):
+    """Shaped: V_t följer profil per månad × timme på dygnet, skalad så att ΣV_t = E.
+
+    # V_t = E · m(månad_t, timme_t) / Σ_τ m(månad_τ, timme_τ), summan över avtalsårets timmar
+    In: E [MWh], q_history (Series [MWh]), index (timindex för året, UTC). Ut: Series V [MWh].
+    """
+    profile = shaped_profile(q_history)
+    keys = pd.MultiIndex.from_arrays([index.month, index.hour], names=["month", "hour"])
+    m = profile.reindex(keys).to_numpy()
+    assert not pd.isna(m).any(), "profilen saknar värden för någon månad/timme"
+    V = E * m / m.sum()
+    return pd.Series(V, index=index, name="V")
+
+
+def price_fixed(S, K):
+    """Fast pris: P_t = K.
+
+    In: S (Series [EUR/MWh]), K [EUR/MWh]. Ut: Series P [EUR/MWh].
+    """
+    return pd.Series(K, index=S.index, name="P", dtype=float)
+
+
+def price_collar(S, F, C):
+    """Collar: P_t = min(max(S_t, F), C).
+
+    In: S (Series [EUR/MWh]), F golv, C tak [EUR/MWh]. Ut: Series P [EUR/MWh].
+    """
+    # clip(lower=F, upper=C) är exakt min(max(S, F), C)
+    return S.clip(lower=F, upper=C).rename("P")
+
+
+def price_spot_discount(S, delta):
+    """Spotrabatt: P_t = S_t − δ.
+
+    In: S (Series [EUR/MWh]), delta [EUR/MWh]. Ut: Series P [EUR/MWh].
+    """
+    return (S - delta).rename("P")
+
+
+def settlement(P, S, V):
+    """Betalning till producenten: X_t = (P_t − S_t) · V_t. Köparen betalar −X_t.
+
+    In: P, S [EUR/MWh], V [MWh] (Series). Ut: Series X [EUR].
+    """
+    # X_t = (P_t − S_t) · V_t
+    return ((P - S) * V).rename("X")
+
+
+def buyer_settlement(X):
+    """Köparens betalning i avtalet: −X_t (positivt = köparen får pengar).
+
+    In: X (Series [EUR]). Ut: Series [EUR].
+    """
+    return -X
+
+
+def producer_revenue(q, S, X):
+    """Producentens intäkt: spotförsäljning plus avräkning.
+
+    # R = Σ(q_t · S_t + X_t)
+    In: q [MWh], S [EUR/MWh], X [EUR] (Series). Ut: R (float) [EUR].
+    """
+    return (q * S + X).sum()
+
+
+def producer_realized_price(q, S, X):
+    """Producentens realiserade pris R / Σq_t.
+
+    In: q [MWh], S [EUR/MWh], X [EUR] (Series). Ut: float [EUR/MWh].
+    """
+    return producer_revenue(q, S, X) / q.sum()
+
+
+def contract_prices(S, cfg):
+    """K, F och C ur config. K = "mean_spot" ger tidsviktat medelspotpris.
+
+    # K = (1/N) · Σ S_t  (alla timmar lika långa, så tidsviktat medel = vanligt medel)
+    # F = K + golvavstånd, C = K + takavstånd
+    In: S (Series [EUR/MWh]), cfg (dict). Ut: dict med K, F, C, delta [EUR/MWh].
+    """
+    c = cfg["contracts"]
+    K = S.mean() if c["fixed_price_K"] == "mean_spot" else float(c["fixed_price_K"])
+    return {"K": K, "F": K + c["collar_floor_offset"], "C": K + c["collar_cap_offset"],
+            "delta": c["spot_discount_delta"]}
+
+
+def build_prices(S, k):
+    """Avtalspriserna P_t för de tre prisstrukturerna.
+
+    In: S (Series [EUR/MWh]), k (dict med K, F, C, delta [EUR/MWh]).
+    Ut: dict namn -> Series P [EUR/MWh].
+    """
+    return {"fixed": price_fixed(S, k["K"]),
+            "collar": price_collar(S, k["F"], k["C"]),
+            "spot_discount": price_spot_discount(S, k["delta"])}
+
+
+def run_all_contracts(q, S, volumes, prices):
+    """Kör alla kombinationer av volym- och prisstruktur (3 × 3 = 9 avtal).
+
+    In: q [MWh], S [EUR/MWh] (Series, samma timindex), volumes (dict namn -> Series V [MWh]),
+        prices (dict namn -> Series P [EUR/MWh]).
+    Ut: DataFrame med en rad per timme och avtal: volume, price, q, S, V, P, X [EUR].
+    """
+    tables = []
+    for volume_name, V in volumes.items():
+        for price_name, P in prices.items():
+            X = settlement(P, S, V)
+            table = pd.DataFrame({"q": q, "S": S, "V": V, "P": P, "X": X})
+            table["volume"] = volume_name
+            table["price"] = price_name
+            tables.append(table)
+    return pd.concat(tables)
