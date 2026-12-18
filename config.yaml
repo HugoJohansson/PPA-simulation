@@ -62,3 +62,6 @@ sensitivity:
   K_rel: [-0.10, 0.0, 0.10]
   collar_halfwidth: [5.0, 10.0, 20.0]
   spot_discount_delta: [0.0, 2.0, 5.0]
+  # ANTAGANDE: priser avrundas till 0,1 EUR/MWh innan avtalen rangordnas, så att skillnader
+  # på någon cent (t.ex. mellan de tre spotrabattavtalen) inte räknas som platsbyten.
+  rank_decimals: 1
