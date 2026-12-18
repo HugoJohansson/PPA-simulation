@@ -129,6 +129,17 @@ def contract_prices(S, cfg):
             "delta": c["spot_discount_delta"]}
 
 
+def build_prices(S, k):
+    """Avtalspriserna P_t för de tre prisstrukturerna.
+
+    In: S (Series [EUR/MWh]), k (dict med K, F, C, delta [EUR/MWh]).
+    Ut: dict namn -> Series P [EUR/MWh].
+    """
+    return {"fixed": price_fixed(S, k["K"]),
+            "collar": price_collar(S, k["F"], k["C"]),
+            "spot_discount": price_spot_discount(S, k["delta"])}
+
+
 def run_all_contracts(q, S, volumes, prices):
     """Kör alla kombinationer av volym- och prisstruktur (3 × 3 = 9 avtal).
 

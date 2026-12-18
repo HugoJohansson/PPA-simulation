@@ -98,9 +98,7 @@ def main():
     k = contracts.contract_prices(S, cfg)
     print(f"\nK = {k['K']:.2f}, F = {k['F']:.2f}, C = {k['C']:.2f}, δ = {k['delta']:.2f} EUR/MWh")
     volumes = {"pay_as_produced": V_pap, "baseload": V_base, "shaped": V_shaped}
-    prices = {"fixed": contracts.price_fixed(S, k["K"]),
-              "collar": contracts.price_collar(S, k["F"], k["C"]),
-              "spot_discount": contracts.price_spot_discount(S, k["delta"])}
+    prices = contracts.build_prices(S, k)
     results = contracts.run_all_contracts(q_year, S, volumes, prices)
     collar = results[results["price"] == "collar"]
     assert ((collar["P"] >= k["F"]) & (collar["P"] <= k["C"])).all()  # invariant 5 på riktig data
@@ -112,6 +110,25 @@ def main():
               f"producentens realiserade pris {price:6.2f} EUR/MWh")
     spot_only = (q_year * S).sum() / q_year.sum()
     print(f"  (utan avtal: producentens spotpris {spot_only:.2f} EUR/MWh)")
+
+    # Fas 6: tabell och figurer
+    table = analysis.results_table(results)
+    csv_path, md_path = analysis.save_results_table(table)
+    print(f"\nTabell sparad: {csv_path}, {md_path}")
+    print(table.drop(columns=["volume", "price"]).round(2).to_string(index=False))
+    print(f"Figur sparad: {analysis.plot_price_heatmap(table)}")
+    print(f"Figur sparad: {analysis.plot_party_bars(table, spot_only, k['K'])}")
+    print(f"Figur sparad: {analysis.plot_cumulative_settlement(results)}")
+    print(f"Figur sparad: {analysis.plot_monthly_results(results)}")
+    print(f"Figur sparad: {analysis.plot_example_week(results, week_start)}")
+
+    # Fas 7: känslighet, en parameter i taget
+    cases = analysis.sensitivity_cases(k, cfg)
+    sensitivity = analysis.run_sensitivity(q_year, S, volumes, cases,
+                                           cfg["sensitivity"]["rank_decimals"])
+    changes = analysis.ranking_changes(sensitivity, base_case="K +0%")
+    print(f"\nKänslighet sparad: {analysis.save_sensitivity(sensitivity, changes)}")
+    print(changes.to_string(index=False))
 
 
 if __name__ == "__main__":
