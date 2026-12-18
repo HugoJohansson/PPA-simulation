@@ -2,6 +2,7 @@
 
 from pathlib import Path
 
+import pandas as pd
 import yaml
 
 import analysis
@@ -83,9 +84,8 @@ def main():
 
     # Fas 4: avtalade volymer V_t. E och profilen bygger på förväntansåren, inte på 2024.
     E = contracts.expected_annual_energy(q_expect, len(q_year))
-    V_pap = contracts.volume_pay_as_produced(q_year)
-    V_base = contracts.volume_baseload(E, q_year.index)
-    V_shaped = contracts.volume_shaped(E, q_expect, q_year.index)
+    volumes = contracts.volumes_for_year(q_year, E, q_expect)
+    V_pap, V_base, V_shaped = volumes["pay_as_produced"], volumes["baseload"], volumes["shaped"]
     print(f"\nE = {E / 1000:.1f} GWh för {len(q_year)} timmar ({first}–{last}), "
           f"OX2 anger ~750 GWh ({(E / 1000 - 750) / 750:+.1%})")
     print(f"ΣV: PaP {V_pap.sum() / 1000:.1f} GWh (= faktisk produktion {year}), "
@@ -97,7 +97,6 @@ def main():
     S = S.loc[q_year.index]
     k = contracts.contract_prices(S, cfg)
     print(f"\nK = {k['K']:.2f}, F = {k['F']:.2f}, C = {k['C']:.2f}, δ = {k['delta']:.2f} EUR/MWh")
-    volumes = {"pay_as_produced": V_pap, "baseload": V_base, "shaped": V_shaped}
     prices = contracts.build_prices(S, k)
     results = contracts.run_all_contracts(q_year, S, volumes, prices)
     collar = results[results["price"] == "collar"]
@@ -129,6 +128,41 @@ def main():
     changes = analysis.ranking_changes(sensitivity, base_case="K +0%")
     print(f"\nKänslighet sparad: {analysis.save_sensitivity(sensitivity, changes)}")
     print(changes.to_string(index=False))
+
+    # Fas 8: rättvist K per volymstruktur, K_v = c_v · B.
+    # c_v (capture rate) mäts på historiska år med samma E och profil som avtalet 2024.
+    fair = cfg["fair_price"]
+    first_price_year, last_price_year = fair["price_years"]
+    ratios = {}
+    for price_year in range(first_price_year, last_price_year + 1):
+        S_hist = data.load_spot_prices(cfg, price_year)
+        q_hist = q[str(price_year)]
+        volumes_hist = contracts.volumes_for_year(q_hist, E, q_expect)
+        ratios[price_year] = {name: contracts.capture_ratio(S_hist, V)
+                              for name, V in volumes_hist.items()}
+    ratios = pd.DataFrame(ratios).T
+    print(f"\nCapture rate c_v per år ({first_price_year}–{last_price_year}):")
+    print(ratios.round(3).to_string())
+
+    B = S.mean() if fair["baseload_price_B"] == "mean_spot" else float(fair["baseload_price_B"])
+    fair_K = {name: contracts.fair_fixed_price(B, c) for name, c in ratios.mean().items()}
+    print(f"B = {B:.2f} EUR/MWh; rättvist K: "
+          + ", ".join(f"{name} {K:.2f}" for name, K in fair_K.items()))
+    print(f"Tabell sparad: {analysis.save_fair_prices(ratios, fair_K)}")
+
+    # Samma 9 avtal på 2024, men varje volymstruktur får sitt eget K (collarn centreras kring K_v).
+    fair_results = []
+    for name, V in volumes.items():
+        k_v = contracts.contract_prices(S, cfg, K=fair_K[name])
+        fair_results.append(contracts.run_all_contracts(q_year, S, {name: V},
+                                                        contracts.build_prices(S, k_v)))
+    fair_results = pd.concat(fair_results)
+    fair_table = analysis.results_table(fair_results)
+    print(f"Tabell sparad: {analysis.save_results_table(fair_table, 'results_fair_K')[1]}")
+    print(fair_table.drop(columns=["volume", "price"]).round(2).to_string(index=False))
+    print("Figur sparad: " + str(analysis.plot_party_bars(
+        fair_table, spot_only, S.mean(), title="Pris per avtal 2024 med rättvist K per volymstruktur",
+        name="fig6_prices_fair_K.png")))
 
 
 if __name__ == "__main__":
