@@ -165,22 +165,22 @@ def to_hourly_mean(series, year):
     return hourly
 
 
-def entsoe_cache_path(cfg, kind):
+def entsoe_cache_path(cfg, kind, year):
     """Filnamn för cachad ENTSO-E-data, t.ex. data/entsoe_spot_SE3_2024.parquet.
 
-    In: cfg (dict), kind ('spot' eller 'wind_actual'). Ut: Path.
+    In: cfg (dict), kind ('spot' eller 'wind_actual'), year (int). Ut: Path.
     """
     area = cfg["site"]["price_area"]
-    year = cfg["simulation"]["year"]
     return DATA_DIR / f"entsoe_{kind}_{area}_{year}.parquet"
 
 
-def download_spot_prices(cfg):
-    """Hämtar day-ahead-priser för elområdet och året i config från ENTSO-E.
+def download_spot_prices(cfg, year):
+    """Hämtar day-ahead-priser för elområdet i config och ett år från ENTSO-E.
 
-    In: cfg (dict). Ut: Series [EUR/MWh] med ENTSO-E:s upplösning, tidszonsmedvetet index.
+    In: cfg (dict), year (int). Ut: Series [EUR/MWh] med ENTSO-E:s upplösning,
+        tidszonsmedvetet index.
     """
-    start, end = year_bounds_utc(cfg["simulation"]["year"])
+    start, end = year_bounds_utc(year)
     client = entsoe_client()
     return client.query_day_ahead_prices(cfg["site"]["entsoe_area"], start=start, end=end)
 
@@ -201,17 +201,19 @@ def download_actual_wind_production(cfg):
     return generation["Wind Onshore"]
 
 
-def load_spot_prices(cfg):
-    """Day-ahead-priser S_t för elområdet i config, år simulation.year, från cache om den finns.
+def load_spot_prices(cfg, year=None):
+    """Day-ahead-priser S_t för elområdet i config, från cache om den finns.
 
-    In: cfg (dict). Ut: Series S [EUR/MWh] med timindex i UTC (8784 timmar för 2024).
+    In: cfg (dict), year (int; utelämnat = simulation.year).
+    Ut: Series S [EUR/MWh] med timindex i UTC (8784 timmar för 2024).
     """
-    year = cfg["simulation"]["year"]
-    path = entsoe_cache_path(cfg, "spot")
+    if year is None:
+        year = cfg["simulation"]["year"]
+    path = entsoe_cache_path(cfg, "spot", year)
     if path.exists():
         S = pd.read_parquet(path)["S"]
     else:
-        S = to_hourly_mean(download_spot_prices(cfg), year).rename("S")
+        S = to_hourly_mean(download_spot_prices(cfg, year), year).rename("S")
         DATA_DIR.mkdir(exist_ok=True)
         S.to_frame().to_parquet(path)
 
@@ -228,7 +230,7 @@ def load_actual_wind_production(cfg):
     In: cfg (dict). Ut: Series [MWh per timme] med timindex i UTC.
     """
     year = cfg["simulation"]["year"]
-    path = entsoe_cache_path(cfg, "wind_actual")
+    path = entsoe_cache_path(cfg, "wind_actual", year)
     if path.exists():
         actual = pd.read_parquet(path)["wind_actual"]
     else:
