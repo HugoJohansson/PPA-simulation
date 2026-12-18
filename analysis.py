@@ -257,12 +257,15 @@ def results_table(results):
     return pd.DataFrame(rows)
 
 
-def save_results_table(table):
-    """Sparar tabellen som csv och markdown i outputs/. Ut: (csv-Path, md-Path)."""
+def save_results_table(table, name="results"):
+    """Sparar tabellen som csv och markdown i outputs/, t.ex. results.csv och results.md.
+
+    In: table från results_table, name (filnamn utan ändelse). Ut: (csv-Path, md-Path).
+    """
     OUTPUT_DIR.mkdir(exist_ok=True)
     shown = table.drop(columns=["volume", "price"]).round(2)
-    csv_path = OUTPUT_DIR / "results.csv"
-    md_path = OUTPUT_DIR / "results.md"
+    csv_path = OUTPUT_DIR / f"{name}.csv"
+    md_path = OUTPUT_DIR / f"{name}.md"
     shown.to_csv(csv_path, index=False)
     lines = []
     for party in ["Producent", "Köpare"]:
@@ -308,10 +311,12 @@ def plot_price_heatmap(table):
     return save_figure(fig, "fig1_heatmap_producer_price.png")
 
 
-def plot_party_bars(table, spot_capture, spot_mean):
+def plot_party_bars(table, spot_capture, spot_mean, title="Pris per avtal 2024, producent och köpare",
+                    name="fig2_prices_producer_buyer.png"):
     """Figur 2: realiserat pris (producent) och effektivt pris (köpare) per avtal.
 
-    In: table från results_table, spot_capture = Σq·S/Σq och spot_mean = medel S [EUR/MWh].
+    In: table från results_table, spot_capture = Σq·S/Σq och spot_mean = medel S [EUR/MWh],
+        title och name (filnamn) så att figuren kan ritas även för rättvist K.
     Ut: Path till PNG.
     """
     producer = table[table["part"] == "Producent"].reset_index(drop=True)
@@ -327,15 +332,15 @@ def plot_party_bars(table, spot_capture, spot_mean):
     ax.axhline(spot_capture, color="#191919", linewidth=1, linestyle="--",
                label=f"Vindens spotpris utan avtal ({spot_capture:.2f})")
     ax.axhline(spot_mean, color="#666666", linewidth=1, linestyle=":",
-               label=f"Medelspotpris K ({spot_mean:.2f})")
+               label=f"Medelspotpris ({spot_mean:.2f})")
     ax.set_xticks(list(positions))
     ax.set_xticklabels(producer["avtal"], rotation=30, ha="right")
     ax.set_ylabel("Pris [EUR/MWh]")
-    ax.set_title("Pris per avtal 2024, producent och köpare")
+    ax.set_title(title)
     ax.grid(axis="y", alpha=0.3)
     ax.legend(loc="lower right", fontsize=8)
     fig.tight_layout()
-    return save_figure(fig, "fig2_prices_producer_buyer.png")
+    return save_figure(fig, name)
 
 
 def plot_cumulative_settlement(results):
@@ -515,5 +520,28 @@ def save_sensitivity(sensitivity, changes):
         lines.append(f"| {row['fall']} | {row['avtal som bytt plats']} | "
                      f"{row['ordning (bäst först för producenten)']} |")
     path = OUTPUT_DIR / "sensitivity.md"
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return path
+
+
+def save_fair_prices(ratios, fair_K):
+    """Sparar capture rate per år och volymstruktur samt rättvist K i outputs/fair_K.md.
+
+    In: ratios (DataFrame, rader = år, kolumner = volymstruktur), fair_K (dict namn -> K_v
+        [EUR/MWh]). Ut: Path.
+    """
+    OUTPUT_DIR.mkdir(exist_ok=True)
+    names = list(ratios.columns)
+    lines = ["## Capture rate c_v per år (volymviktat spotpris / medelspotpris)\n",
+             "| år | " + " | ".join(LABELS[n] for n in names) + " |",
+             "|---|" + "---|" * len(names)]
+    for year, row in ratios.iterrows():
+        lines.append(f"| {year} | " + " | ".join(f"{v:.3f}" for v in row) + " |")
+    lines.append("| **medel** | " + " | ".join(f"**{v:.3f}**" for v in ratios.mean()) + " |")
+    lines += ["", "## Rättvist fast pris K_v = c_v · B [EUR/MWh]\n",
+              "| volymstruktur | K_v |", "|---|---|"]
+    for name in names:
+        lines.append(f"| {LABELS[name]} | {fair_K[name]:.2f} |")
+    path = OUTPUT_DIR / "fair_K.md"
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
     return path

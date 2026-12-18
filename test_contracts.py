@@ -168,3 +168,31 @@ def test_spot_discount_and_fixed_prices():
     S = pd.Series([10.0, 50.0, 90.0], index=HOURS)
     assert list(contracts.price_spot_discount(S, DELTA)) == [8.0, 48.0, 88.0]
     assert list(contracts.price_fixed(S, K)) == [K, K, K]
+
+
+# --- Rättvist K per volymstruktur (steg 2, inte en låst invariant) ---
+
+def test_capture_ratio_hand_calculated():
+    """S = 10, 50, 90 och V = 3, 1, 0: volymviktat pris (30 + 50) / 4 = 20, medel 50, c = 0,4."""
+    index = pd.date_range("2024-01-01", periods=3, freq="h", tz="UTC")
+    S = pd.Series([10.0, 50.0, 90.0], index=index)
+    V = pd.Series([3.0, 1.0, 0.0], index=index)
+    assert math.isclose(contracts.capture_ratio(S, V), 0.4)
+
+
+def test_capture_ratio_is_one_for_baseload():
+    """Konstant volym väger alla timmar lika, så c = 1."""
+    index = pd.date_range("2024-01-01", periods=3, freq="h", tz="UTC")
+    S = pd.Series([10.0, 50.0, 90.0], index=index)
+    V = contracts.volume_baseload(30.0, index)
+    assert math.isclose(contracts.capture_ratio(S, V), 1.0)
+
+
+def test_fair_fixed_price_gives_zero_settlement_on_same_year():
+    """Med c och B från samma år blir ΣX = Σ(K − S)·V = 0 för fast pris."""
+    index = pd.date_range("2024-01-01", periods=4, freq="h", tz="UTC")
+    S = pd.Series([10.0, 50.0, 90.0, 30.0], index=index)
+    V = pd.Series([3.0, 1.0, 0.0, 2.0], index=index)
+    K = contracts.fair_fixed_price(S.mean(), contracts.capture_ratio(S, V))
+    X = contracts.settlement(contracts.price_fixed(S, K), S, V)
+    assert math.isclose(X.sum(), 0.0, abs_tol=1e-9)

@@ -79,6 +79,14 @@ pris, skillnad mot spot, standardavvikelse för månadsresultaten och sämsta m�
 - Undersök om rangordningen mellan avtalen ändras.
 - Skriv en README med syfte, metod, antaganden, resultat och begränsningar.
 
+## Fas 8 – Rättvist K per volymstruktur  *(steg 2, tillagd 2026-12-18)*
+- K_v = c_v · B. c_v är capture rate (volymviktat spotpris / medelspotpris) för volymstrukturen,
+  medel av SE3-åren 2016–2023 med samma E och profil som avtalet. B är förväntat baseloadpris.
+- Samma 9 avtal på 2024 med K_v för Fast och collar centrerad kring K_v. Spotrabatten oförändrad.
+
+**Klar när:** tester för capture rate och K_v går igenom, och `outputs/fair_K.md`,
+`outputs/results_fair_K.md` och en figur jämför avtalen med rättvist K.
+
 ---
 
 ## Utanför v1 (möjliga steg 2)

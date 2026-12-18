@@ -57,6 +57,40 @@ def volume_shaped(E, q_history, index):
     return pd.Series(V, index=index, name="V")
 
 
+def volumes_for_year(q_year, E, q_history):
+    """De tre volymstrukturerna för ett år: PaP, baseload och shaped.
+
+    In: q_year (Series [MWh], årets timmar i UTC), E [MWh], q_history (Series [MWh], 2010–2023).
+    Ut: dict namn -> Series V [MWh].
+    """
+    index = q_year.index
+    return {"pay_as_produced": volume_pay_as_produced(q_year),
+            "baseload": volume_baseload(E, index),
+            "shaped": volume_shaped(E, q_history, index)}
+
+
+def capture_ratio(S, V):
+    """Volymviktat spotpris delat med tidsviktat medelspotpris (capture rate).
+
+    # c = (Σ S_t·V_t / Σ V_t) / ((1/N) · Σ S_t)
+    c < 1 betyder att volymen ligger i timmar med lägre pris än medel (kannibalisering).
+    In: S (Series [EUR/MWh]), V (Series [MWh]), samma timindex. Ut: c (float, dimensionslös).
+    """
+    volume_weighted = (S * V).sum() / V.sum()
+    return volume_weighted / S.mean()
+
+
+def fair_fixed_price(B, c):
+    """Rättvist fast pris för en volymstruktur, satt i förväg.
+
+    # K_v = c_v · B
+    B är förväntat baseloadpris för avtalsåret och c_v den historiska capture rate för
+    volymstrukturen v. Med K_v blir den förväntade avräkningen Σ(K_v − S_t)·V_t ≈ 0.
+    In: B [EUR/MWh], c (float). Ut: K_v [EUR/MWh].
+    """
+    return c * B
+
+
 def price_fixed(S, K):
     """Fast pris: P_t = K.
 
@@ -116,15 +150,17 @@ def producer_realized_price(q, S, X):
     return producer_revenue(q, S, X) / q.sum()
 
 
-def contract_prices(S, cfg):
+def contract_prices(S, cfg, K=None):
     """K, F och C ur config. K = "mean_spot" ger tidsviktat medelspotpris.
 
     # K = (1/N) · Σ S_t  (alla timmar lika långa, så tidsviktat medel = vanligt medel)
     # F = K + golvavstånd, C = K + takavstånd
-    In: S (Series [EUR/MWh]), cfg (dict). Ut: dict med K, F, C, delta [EUR/MWh].
+    In: S (Series [EUR/MWh]), cfg (dict), K (valfritt tal [EUR/MWh] som ersätter config,
+        används för rättvist K per volymstruktur). Ut: dict med K, F, C, delta [EUR/MWh].
     """
     c = cfg["contracts"]
-    K = S.mean() if c["fixed_price_K"] == "mean_spot" else float(c["fixed_price_K"])
+    if K is None:
+        K = S.mean() if c["fixed_price_K"] == "mean_spot" else float(c["fixed_price_K"])
     return {"K": K, "F": K + c["collar_floor_offset"], "C": K + c["collar_cap_offset"],
             "delta": c["spot_discount_delta"]}
 

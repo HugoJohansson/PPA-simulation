@@ -58,6 +58,17 @@ contracts:
   # ANTAGANDE: rabatt mot spot i EUR/MWh.
   spot_discount_delta: 2.0
 
+fair_price:
+  # Rättvist K per volymstruktur: K_v = c_v · B (se contracts.fair_fixed_price).
+  # c_v = historisk capture rate, alltså volymviktat spotpris / medelspotpris, för de här åren.
+  # ANTAGANDE: 2016–2023. ENTSO-E:s prisdata för SE3 börjar i januari 2015, så 2016 är första
+  # hela året. Medel av årens kvoter (inte av priserna), så att krisåret 2022 inte väger tyngre.
+  price_years: [2016, 2023]
+  # ANTAGANDE: B, förväntat baseloadpris för 2024, sätts till det faktiska medelspotpriset 2024.
+  # Det motsvarar ett terminspris som träffade rätt. Prisnivån är alltså facit, men formen
+  # (c_v) är känd i förväg. Felet i nivån täcks av känsligheten K ± 10 % i fas 7.
+  baseload_price_B: "mean_spot"
+
 sensitivity:
   K_rel: [-0.10, 0.0, 0.10]
   collar_halfwidth: [5.0, 10.0, 20.0]
