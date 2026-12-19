@@ -91,6 +91,36 @@ def fair_fixed_price(B, c):
     return c * B
 
 
+def forward_price_eur(price_ore_per_kwh, eur_sek):
+    """Terminspris omräknat från öre/kWh till EUR/MWh.
+
+    # B = p_öre · 10 / (SEK per EUR)      (1 öre/kWh = 10 SEK/MWh)
+    In: price_ore_per_kwh [öre/kWh], eur_sek [SEK/EUR]. Ut: B [EUR/MWh].
+    """
+    return price_ore_per_kwh * 10 / eur_sek
+
+
+def year_weights(years, half_life):
+    """Exponentiella vikter som halveras för varje half_life år bakåt från det senaste året.
+
+    # w_y = 0.5^((y_sist − y) / h)
+    In: years (lista med år), half_life h [år]. Ut: Series år -> vikt (senaste året har vikt 1).
+    """
+    years = pd.Index(years)
+    age = years.max() - years
+    return pd.Series(0.5 ** (age / half_life), index=years)
+
+
+def weighted_capture_ratio(c_per_year, half_life):
+    """Viktat medel av årens capture rate, där senare år väger tyngre.
+
+    # c_v = Σ w_y · c_y / Σ w_y
+    In: c_per_year (Series år -> c_y), half_life [år]. Ut: c_v (float, dimensionslös).
+    """
+    w = year_weights(c_per_year.index, half_life)
+    return (w * c_per_year).sum() / w.sum()
+
+
 def price_fixed(S, K):
     """Fast pris: P_t = K.
 
