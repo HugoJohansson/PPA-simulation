@@ -87,6 +87,14 @@ pris, skillnad mot spot, standardavvikelse för månadsresultaten och sämsta m�
 **Klar när:** tester för capture rate och K_v går igenom, och `outputs/fair_K.md`,
 `outputs/results_fair_K.md` och en figur jämför avtalen med rättvist K.
 
+## Fas 9 – K satt i förväg  *(tillagd 2026-12-19)*
+- B = terminspris för SE3 helår 2024 (systempris + EPAD) vid stängning i december 2023, med källa
+  i config.yaml, i stället för facit (medelspot 2024).
+- c_v viktas mot senare år: w_y = 0.5^((2023 − y)/h), h = 2 år.
+
+**Klar när:** tester för omräkning och vikter går igenom, och `outputs/forward_K.md`,
+`outputs/results_forward_K.md` och figur 7 jämför fas 8 och fas 9.
+
 ---
 
 ## Utanför v1 (möjliga steg 2)

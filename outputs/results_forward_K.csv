@@ -1,0 +1,19 @@
+part,avtal,pris [EUR/MWh],skillnad mot spot [MEUR],std månadsresultat [MEUR],sämsta månad [MEUR]
+Producent,PaP + Fast,40.29,6.07,0.77,1.38
+Köpare,PaP + Fast,40.29,-6.07,0.77,-3.55
+Producent,PaP + Collar,36.16,3.05,0.88,1.14
+Köpare,PaP + Collar,36.16,-3.05,0.88,-3.8
+Producent,PaP + Spotrabatt,29.98,-1.46,1.76,0.04
+Köpare,PaP + Spotrabatt,29.98,1.46,1.76,-5.58
+Producent,Baseload + Fast,43.06,8.09,0.76,1.84
+Köpare,Baseload + Fast,46.86,-8.09,0.06,-2.89
+Producent,Baseload + Collar,38.93,5.07,0.92,1.54
+Köpare,Baseload + Collar,42.72,-5.07,0.31,-3.13
+Producent,Baseload + Spotrabatt,29.99,-1.46,1.79,0.04
+Köpare,Baseload + Spotrabatt,33.77,1.46,1.26,-4.27
+Producent,Shaped + Fast,40.57,6.27,0.81,1.65
+Köpare,Shaped + Fast,47.85,-6.27,0.75,-3.91
+Producent,Shaped + Collar,37.13,3.76,0.94,1.3
+Köpare,Shaped + Collar,44.41,-3.76,0.93,-4.06
+Producent,Shaped + Spotrabatt,29.99,-1.46,1.77,0.08
+Köpare,Shaped + Spotrabatt,37.25,1.46,1.73,-5.43
