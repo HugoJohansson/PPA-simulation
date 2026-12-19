@@ -64,10 +64,31 @@ fair_price:
   # ANTAGANDE: 2016–2023. ENTSO-E:s prisdata för SE3 börjar i januari 2015, så 2016 är första
   # hela året. Medel av årens kvoter (inte av priserna), så att krisåret 2022 inte väger tyngre.
   price_years: [2016, 2023]
-  # ANTAGANDE: B, förväntat baseloadpris för 2024, sätts till det faktiska medelspotpriset 2024.
-  # Det motsvarar ett terminspris som träffade rätt. Prisnivån är alltså facit, men formen
-  # (c_v) är känd i förväg. Felet i nivån täcks av känsligheten K ± 10 % i fas 7.
+  # ANTAGANDE (fas 8): B, förväntat baseloadpris för 2024, sätts till det faktiska medelspotpriset 2024.
+  # Det motsvarar ett terminspris som träffade rätt. Fas 9 ersätter det med ett riktigt terminspris.
   baseload_price_B: "mean_spot"
+
+forward_price:
+  # Fas 9: K_v = c_v · B där både B och c_v är kända i förväg (ex ante).
+  # Senare år väger tyngre i c_v, eftersom capture rate för vind har fallit i takt med
+  # vindkraftsutbyggnaden (kannibalisering). Vikten halveras för varje half_life år bakåt.
+  # ANTAGANDE: halveringstid 2 år => 2023 väger 1, 2021 väger 0,5, 2019 väger 0,25.
+  # Exponentiell vikt valdes före linjär trend: en trend genom 8 brusiga år (krisåret 2022)
+  # kan extrapoleras orimligt långt, medan ett viktat medel alltid ligger inom de uppmätta värdena.
+  capture_half_life_years: 2
+  # B = terminspriset för helår 2024 i SE3 (systempris + EPAD SE3) när kontraktet slutade
+  # handlas i december 2023.
+  # Källa: Enkla Elbolaget, Elmarknadsrapport december 2023 (källa Sigholm):
+  # "helår 2024 stängde på 52 [öre/kWh]" i SE3 (SE4 62, SE1/SE2 35).
+  # https://www.enklaelbolaget.se/foretag/elmarknadskoll/ (Historik -> December 2023)
+  se3_year_2024_ore_per_kwh: 52.0
+  # ANTAGANDE: EUR/SEK 11,096, ECB:s referenskurs 29 dec 2023 (sista handelsdagen 2023).
+  # Ej hämtad i koden; ECB:s API är inte nåbart från miljön. 1 % fel i kursen ger 1 % fel i B.
+  eur_sek: 11.096
+  # Kontroll (används inte i koden): Svenska kraftnät, Quarterly summary EPADs Q4 2023, fig. 11,
+  # visar EPAD SE3 YR-24 kring -6 EUR/MWh i slutet av december 2023. Med B ≈ 46,9 ger det ett
+  # systempris för 2024 kring 53 EUR/MWh, alltså B = systempris + EPAD ≈ 53 − 6.
+  # Osäkerhet: värdet är en avrundad stängningskurs (±0,5 öre ≈ ±0,5 EUR/MWh).
 
 sensitivity:
   K_rel: [-0.10, 0.0, 0.10]
