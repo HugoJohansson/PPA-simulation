@@ -35,6 +35,21 @@ def print_config(cfg):
     print()
 
 
+def run_with_fair_K(q_year, S, volumes, cfg, fair_K):
+    """Kör de 9 avtalen på ett år där varje volymstruktur har sitt eget K_v.
+
+    Fast pris får K_v och collarn centreras kring K_v. Spotrabatten påverkas inte av K.
+    In: q_year och S (Series [MWh], [EUR/MWh]), volumes (dict namn -> V [MWh]), cfg,
+        fair_K (dict namn -> K_v [EUR/MWh]). Ut: tabell från analysis.results_table.
+    """
+    results = []
+    for name, V in volumes.items():
+        k_v = contracts.contract_prices(S, cfg, K=fair_K[name])
+        results.append(contracts.run_all_contracts(q_year, S, {name: V},
+                                                   contracts.build_prices(S, k_v)))
+    return analysis.results_table(pd.concat(results))
+
+
 def main():
     cfg = load_config()
     print_config(cfg)
@@ -150,20 +165,37 @@ def main():
           + ", ".join(f"{name} {K:.2f}" for name, K in fair_K.items()))
     print(f"Tabell sparad: {analysis.save_fair_prices(ratios, fair_K)}")
 
-    # Samma 9 avtal på 2024, men varje volymstruktur får sitt eget K (collarn centreras kring K_v).
-    fair_results = []
-    for name, V in volumes.items():
-        k_v = contracts.contract_prices(S, cfg, K=fair_K[name])
-        fair_results.append(contracts.run_all_contracts(q_year, S, {name: V},
-                                                        contracts.build_prices(S, k_v)))
-    fair_results = pd.concat(fair_results)
-    fair_table = analysis.results_table(fair_results)
+    fair_table = run_with_fair_K(q_year, S, volumes, cfg, fair_K)
     print(f"Tabell sparad: {analysis.save_results_table(fair_table, 'results_fair_K')[1]}")
     print(fair_table.drop(columns=["volume", "price"]).round(2).to_string(index=False))
     print("Figur sparad: " + str(analysis.plot_party_bars(
         fair_table, spot_only, S.mean(), title="Pris per avtal 2024 med rättvist K per volymstruktur",
         name="fig6_prices_fair_K.png")))
 
+    # Fas 9: K_v satt helt i förväg. B = terminspris SE3 helår 2024 (dec 2023) och
+    # c_v = viktat medel där senare år väger tyngre, w_y = 0.5^((y_sist − y)/h).
+    forward = cfg["forward_price"]
+    B_forward = contracts.forward_price_eur(forward["se3_year_2024_ore_per_kwh"], forward["eur_sek"])
+    half_life = forward["capture_half_life_years"]
+    weights = contracts.year_weights(ratios.index, half_life)
+    c_weighted = {name: contracts.weighted_capture_ratio(ratios[name], half_life)
+                  for name in ratios.columns}
+    forward_K = {name: contracts.fair_fixed_price(B_forward, c) for name, c in c_weighted.items()}
+    print(f"\nFas 9: B = {B_forward:.2f} EUR/MWh (termin), mot {B:.2f} (medelspot 2024); "
+          f"halveringstid {half_life} år")
+    for name in ratios.columns:
+        print(f"  {name:16s} c {ratios[name].mean():.3f} -> {c_weighted[name]:.3f}, "
+              f"K {fair_K[name]:.2f} -> {forward_K[name]:.2f} EUR/MWh")
+    print("Tabell sparad: " + str(analysis.save_forward_prices(
+        ratios, weights, dict(ratios.mean()), c_weighted, B, B_forward, fair_K, forward_K)))
+
+    forward_table = run_with_fair_K(q_year, S, volumes, cfg, forward_K)
+    print(f"Tabell sparad: {analysis.save_results_table(forward_table, 'results_forward_K')[1]}")
+    print(forward_table.drop(columns=["volume", "price"]).round(2).to_string(index=False))
+    print("Figur sparad: " + str(analysis.plot_party_bars(
+        forward_table, spot_only, S.mean(),
+        title="Pris per avtal 2024 med K satt i förväg (termin + viktad capture rate)",
+        name="fig7_prices_forward_K.png")))
 
 if __name__ == "__main__":
     main()

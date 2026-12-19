@@ -196,3 +196,28 @@ def test_fair_fixed_price_gives_zero_settlement_on_same_year():
     K = contracts.fair_fixed_price(S.mean(), contracts.capture_ratio(S, V))
     X = contracts.settlement(contracts.price_fixed(S, K), S, V)
     assert math.isclose(X.sum(), 0.0, abs_tol=1e-9)
+
+
+# Fas 9: terminspris som B och vikta capture rate mot senare år
+
+def test_forward_price_eur_hand_calculated():
+    """52 öre/kWh = 520 SEK/MWh; med 10 SEK/EUR blir det 52 EUR/MWh."""
+    assert math.isclose(contracts.forward_price_eur(52.0, 10.0), 52.0)
+
+
+def test_year_weights_halve_every_half_life():
+    """Med halveringstid 2 år: senaste året 1, två år tidigare 0,5, fyra år tidigare 0,25."""
+    w = contracts.year_weights([2019, 2021, 2023], half_life=2)
+    assert list(w) == [0.25, 0.5, 1.0]
+
+
+def test_weighted_capture_ratio_hand_calculated():
+    """c = (0,25·1,0 + 0,5·0,9 + 1·0,8) / 1,75 = 1,5 / 1,75."""
+    c = pd.Series([1.0, 0.9, 0.8], index=[2019, 2021, 2023])
+    assert math.isclose(contracts.weighted_capture_ratio(c, half_life=2), 1.5 / 1.75)
+
+
+def test_weighted_capture_ratio_with_long_half_life_is_plain_mean():
+    """Mycket lång halveringstid ger nästan lika vikter, alltså vanligt medel."""
+    c = pd.Series([1.0, 0.9, 0.8], index=[2019, 2021, 2023])
+    assert math.isclose(contracts.weighted_capture_ratio(c, half_life=1e9), 0.9)

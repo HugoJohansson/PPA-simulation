@@ -545,3 +545,34 @@ def save_fair_prices(ratios, fair_K):
     path = OUTPUT_DIR / "fair_K.md"
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
     return path
+
+
+def save_forward_prices(c_per_year, weights, c_equal, c_weighted, B_spot, B_forward,
+                        K_old, K_new):
+    """Sparar fas 9 i outputs/forward_K.md: vikter per år, c_v och K_v före och efter.
+
+    In: c_per_year (DataFrame, rader = år, kolumner = volymstruktur), weights (Series år -> w_y),
+        c_equal och c_weighted (dict namn -> c_v), B_spot och B_forward [EUR/MWh],
+        K_old och K_new (dict namn -> K_v [EUR/MWh]). Ut: Path.
+    """
+    OUTPUT_DIR.mkdir(exist_ok=True)
+    names = list(c_per_year.columns)
+    header = "| " + " | ".join(LABELS[n] for n in names) + " |"
+    lines = ["## Capture rate c_y per år och vikt w_y = 0.5^((2023 − y)/h)\n",
+             "| år | w_y | " + header[2:], "|---|---|" + "---|" * len(names)]
+    for year, row in c_per_year.iterrows():
+        lines.append(f"| {year} | {weights[year]:.3f} | "
+                     + " | ".join(f"{v:.3f}" for v in row) + " |")
+    lines.append("| lika vikt (fas 8) | | " + " | ".join(f"{c_equal[n]:.3f}" for n in names) + " |")
+    lines.append("| **viktat (fas 9)** | | "
+                 + " | ".join(f"**{c_weighted[n]:.3f}**" for n in names) + " |")
+    lines += ["", f"B fas 8 = medelspot SE3 2024 = {B_spot:.2f} EUR/MWh (facit, ex post)  ",
+              f"B fas 9 = termin SE3 helår 2024, dec 2023 = {B_forward:.2f} EUR/MWh (ex ante)", "",
+              "## Rättvist fast pris K_v = c_v · B [EUR/MWh]\n",
+              "| volymstruktur | fas 8 | fas 9 | ändring |", "|---|---|---|---|"]
+    for name in names:
+        lines.append(f"| {LABELS[name]} | {K_old[name]:.2f} | {K_new[name]:.2f} | "
+                     f"{K_new[name] - K_old[name]:+.2f} |")
+    path = OUTPUT_DIR / "forward_K.md"
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return path
