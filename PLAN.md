@@ -94,14 +94,3 @@ pris, skillnad mot spot, standardavvikelse för månadsresultaten och sämsta m�
 
 **Klar när:** tester för omräkning och vikter går igenom, och `outputs/forward_K.md`,
 `outputs/results_forward_K.md` och figur 7 jämför fas 8 och fas 9.
-
----
-
-## Utanför v1 (möjliga steg 2)
-- Flera år och blockbootstrap för fler syntetiska år
-- Rättvist PPA-pris per avtal
-- SE2 mot SE3 (byt `price_area` i config)
-- Fysisk PPA med obalanskostnader
-- Produktionsstopp vid negativa priser
-- Sol och batteri, alltså hela Ersbo Syd
-- Köparens egen lastprofil
